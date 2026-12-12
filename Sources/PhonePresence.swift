@@ -12,10 +12,11 @@ final class PhonePresence: NSObject, CBCentralManagerDelegate {
         case nearby = "Phone nearby"
     }
 
-    private let gracePeriod: TimeInterval = 30
+    static let gracePeriod = Duration.seconds(300)
+    private let clock = ContinuousClock()
     private var central: CBCentralManager?
     private var service: CBUUID?
-    private var deadline: TimeInterval?
+    private var deadline: ContinuousClock.Instant?
     private var expiryTimer: Timer?
     private var suspended = false
 
@@ -91,8 +92,8 @@ final class PhonePresence: NSObject, CBCentralManagerDelegate {
         // The service UUID field can still be absent from the advertisement data.
         guard central === self.central, central.isScanning else { return }
 
-        deadline = ProcessInfo.processInfo.systemUptime + gracePeriod
-        if expiryTimer == nil { scheduleExpiry(after: gracePeriod) }
+        deadline = clock.now.advanced(by: Self.gracePeriod)
+        if expiryTimer == nil { scheduleExpiry(after: Self.gracePeriod / .seconds(1)) }
         status = .nearby
     }
 
@@ -107,7 +108,7 @@ final class PhonePresence: NSObject, CBCentralManagerDelegate {
 
     private func checkExpiry() {
         guard let deadline else { return }
-        let remaining = deadline - ProcessInfo.processInfo.systemUptime
+        let remaining = clock.now.duration(to: deadline) / .seconds(1)
         if remaining > 0 {
             scheduleExpiry(after: remaining)
             return

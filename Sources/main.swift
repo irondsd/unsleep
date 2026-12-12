@@ -21,7 +21,7 @@ final class Unsleep: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        statusItem.button?.image = UnsleepMark.menuImage
+        statusItem.button?.image = UnsleepMark.awayMenuImage
         statusItem.button?.setAccessibilityLabel("Unsleep")
         let menu = NSMenu()
         menu.addItem(status)
@@ -103,6 +103,7 @@ final class Unsleep: NSObject, NSApplicationDelegate {
         let macEnabled = defaults.bool(forKey: "keepMacAwake")
         let displaysEnabled = defaults.bool(forKey: "keepDisplaysOn")
         let nearby = !quietHoursActive && presence.status == .nearby
+        statusItem.button?.image = nearby ? UnsleepMark.nearbyMenuImage : UnsleepMark.awayMenuImage
         let holdMac = macEnabled && nearby
         let holdDisplays = displaysEnabled && nearby
         mac.setActive(holdMac)
@@ -113,7 +114,7 @@ final class Unsleep: NSObject, NSApplicationDelegate {
         if quietHoursActive {
             status.title = "Quiet Hours Active"
         } else {
-            status.title = phoneID == nil ? "No phone ID set" : presence.status.rawValue
+            status.title = phoneID == nil ? "No phone paired" : presence.status.rawValue
         }
         if mac.isActive != holdMac || displays.isActive != holdDisplays {
             status.title = "Couldn't apply sleep controls"
@@ -123,16 +124,36 @@ final class Unsleep: NSObject, NSApplicationDelegate {
 
     @objc private func showSettings() {
         if settingsWindow?.window?.isVisible != true {
-            settingsWindow = SettingsWindow(phoneID: phoneID, quietHours: QuietHours(defaults: defaults)) { [weak self] id, quietHours in
-                guard let self else { return }
-                self.defaults.set(id?.uuidString, forKey: "phoneID")
-                quietHours.save(to: self.defaults)
-                self.updateSchedule()
-            }
+            settingsWindow = SettingsWindow(
+                phoneConfigured: phoneID != nil, pairedName: defaults.string(forKey: "pairedPhoneName"),
+                quietHours: QuietHours(defaults: defaults),
+                onPair: { [weak self] id, name in
+                    guard let self else { return }
+                    self.defaults.set(id.uuidString, forKey: "phoneID")
+                    self.defaults.set(name, forKey: "pairedPhoneName")
+                    if self.defaults.object(forKey: "keepMacAwake") == nil,
+                       self.defaults.object(forKey: "keepDisplaysOn") == nil {
+                        self.defaults.set(true, forKey: "keepMacAwake")
+                    }
+                    self.applyPreferences()
+                },
+                onForget: { [weak self] in
+                    guard let self else { return }
+                    self.defaults.removeObject(forKey: "phoneID")
+                    self.defaults.removeObject(forKey: "pairedPhoneName")
+                    self.applyPreferences()
+                },
+                onSave: { [weak self] quietHours in
+                    guard let self else { return }
+                    quietHours.save(to: self.defaults)
+                    self.updateSchedule()
+                }
+            )
         }
         if #available(macOS 14, *) { NSApp.activate() }
         else { NSApp.activate(ignoringOtherApps: true) }
         settingsWindow?.showWindow(nil)
+        settingsWindow?.beginDiscovery()
     }
 }
 

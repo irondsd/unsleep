@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="light_system_bars">false</bool>
+    <color name="canvas">#101A1D</color>
+    <color name="surface">#19282C</color>
+    <color name="ink">#EDF5F4</color>
+    <color name="subtle">#B7CCCB</color>
+    <color name="border">#3A5155</color>
+    <color name="accent">#A8DBCA</color>
+    <color name="accent_ink">#10352D</color>
+    <color name="ripple">#40548C7A</color>
+</resources>

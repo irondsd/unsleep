@@ -4,24 +4,12 @@ import AppKit
 enum MakeIcon {
     static func main() throws {
         let output = URL(fileURLWithPath: CommandLine.arguments[1])
-        // ICNS bundles PNG images under four-byte tags for each size and scale.
-        let representations = [
-            ("icp4", 16), ("icp5", 32), ("ic07", 128), ("ic08", 256), ("ic09", 512),
-            ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512), ("ic10", 1024)
-        ]
-        var contents = Data()
-        for (tag, pixels) in representations {
-            contents.append(chunk(tag, containing: try renderPNG(pixels: pixels)))
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        for size in [16, 32, 128, 256, 512] {
+            let name = "icon_\(size)x\(size)"
+            try renderPNG(pixels: size).write(to: output.appendingPathComponent("\(name).png"))
+            try renderPNG(pixels: size * 2).write(to: output.appendingPathComponent("\(name)@2x.png"))
         }
-        try chunk("icns", containing: contents).write(to: output)
-    }
-
-    private static func chunk(_ tag: String, containing payload: Data) -> Data {
-        var result = Data(tag.utf8)
-        var length = UInt32(payload.count + 8).bigEndian
-        withUnsafeBytes(of: &length) { result.append(contentsOf: $0) }
-        result.append(payload)
-        return result
     }
 
     private static func renderPNG(pixels: Int) throws -> Data {
